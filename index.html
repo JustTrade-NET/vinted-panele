@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vinted – panele JustTrade</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f172a;color:#e2e8f0}
+main{max-width:900px;margin:0 auto;padding:24px 16px 48px}h1{font-size:28px;margin:8px 0 4px}.sub{color:#94a3b8;margin-bottom:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+a.card{display:block;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:20px;color:inherit;text-decoration:none}
+a.card:hover{border-color:#38bdf8}.card h2{margin:0 0 8px;font-size:20px}.card p{margin:0;color:#94a3b8;line-height:1.45}
+.note{margin-top:24px;background:#172554;border:1px solid #1d4ed8;border-radius:12px;padding:14px 16px;color:#bfdbfe;line-height:1.5;font-size:14px}
+</style></head><body><main>
+<h1>Vinted – panele</h1><p class="sub">Samodzielna wersja serwerowa paneli Muse. Dane zapisują się lokalnie w przeglądarce (localStorage).</p>
+<div class="grid">
+<a class="card" href="wysylki.html"><h2>📦 Wysyłki</h2><p>Kto, co, ile, termin i status etykiety. Sortowanie po terminie, oznaczanie jako wysłana, import/eksport JSON.</p></a>
+<a class="card" href="wystawianie.html"><h2>🏷️ Wystawianie</h2><p>Kolejka produktów: szkic, zatwierdzony, opublikowany. Filtry statusów i linki do ogłoszeń.</p></a>
+<a class="card" href="panel-xml.html"><h2>🗂️ Panel XML</h2><p>Wczytaj feed XML hurtowni, edytuj tytuł, opis i cenę, dodaj produkt do kolejki wystawiania.</p></a>
+</div>
+<div class="note"><strong>Uwaga:</strong> ta wersja nie synchronizuje się automatycznie z Muse ani z Vinted. Synchronizacja wysyłek z maili Vinted działa w panelu Muse; tutaj dane aktualizujesz ręcznie albo przez import JSON. Panele zawierają dane kupujących — trzymaj je za hasłem (basic auth, instrukcja w README.md).</div>
+</main></body></html>

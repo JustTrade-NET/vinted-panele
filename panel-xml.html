@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel edycji produktów XML – Vinted</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f172a;color:#e2e8f0}
+main{max-width:1000px;margin:0 auto;padding:20px 14px 48px}a{color:#38bdf8}h1{font-size:26px;margin:6px 0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;align-items:center}button,.btn{background:#1e40af;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:15px;cursor:pointer;text-decoration:none;display:inline-block}
+button.ghost{background:#334155}button.ok{background:#166534}
+textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:13px;font-family:ui-monospace,monospace}
+input,select{padding:10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:15px}
+.card{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:16px;margin:10px 0;display:flex;gap:14px;flex-wrap:wrap}
+.card img{width:110px;height:110px;object-fit:cover;border-radius:10px;background:#334155}
+.card .body{flex:1;min-width:240px}.card h3{margin:0 0 6px;font-size:17px}.meta{color:#94a3b8;line-height:1.55;font-size:14px}
+.edit{display:none;margin-top:12px}.edit.open{display:block}.edit label{display:block;margin:8px 0 4px;color:#94a3b8;font-size:14px}
+.edit input,.edit textarea{width:100%}
+.note{background:#172554;border:1px solid #1d4ed8;border-radius:12px;padding:12px 14px;color:#bfdbfe;font-size:14px;line-height:1.5}
+</style></head><body><main>
+<a href="index.html">← Panele</a><h1>🗂️ Panel XML – produkty z feedu</h1>
+<p style="color:#94a3b8">Wklej treść feedu XML albo wczytaj plik. Parser działa w przeglądarce i rozpoznaje typowe tagi hurtowni (product/oferta/item, name/title, price/cena, ean/gtin, description/opis, image/zdjecie). Uwaga: produkty ze zdjęciami hurtowni nie nadają się na Vinted d3vski (ryzyko usunięcia ogłoszenia) — kolejka służy do selekcji i edycji, publikuj tylko własne zdjęcia.</p>
+<div class="bar">
+<label class="btn">Wczytaj plik XML<input type="file" id="xmlFile" accept=".xml,text/xml,application/xml" hidden></label>
+<button class="ghost" id="parseBtn">Parsuj wklejony XML</button>
+<button class="ghost" id="exportBtn">Eksport JSON</button>
+</div>
+<textarea id="xmlInput" rows="6" placeholder="…albo wklej tutaj treść XML feedu"></textarea>
+<div class="bar">
+<input id="search" placeholder="Szukaj po tytule / EAN" style="flex:1;min-width:200px">
+<span id="count" style="color:#94a3b8"></span>
+</div>
+<div id="list"></div>
+<script>
+const KEY='vinted-panel-xml-v1', QUEUE_KEY='vinted-wystawianie-v1';
+let data;try{data=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){data=[]}
+if(!Array.isArray(data))data=[];
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(data))}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmtPrice(p){return p==null||p===''?'—':Number(p).toFixed(2).replace('.',',')+' zł'}
+function textOf(el,names){
+ for(const n of names){
+  const found=el.getElementsByTagName(n)[0]||el.getElementsByTagName(n.toUpperCase())[0];
+  if(found&&found.textContent.trim())return found.textContent.trim();
+  const attr=el.getAttribute&&el.getAttribute(n);
+  if(attr)return attr.trim();
+ }
+ return '';
+}
+function parseXml(xmlText){
+ const doc=new DOMParser().parseFromString(xmlText,'text/xml');
+ if(doc.querySelector('parsererror'))throw new Error('Błąd parsowania XML');
+ let nodes=[...doc.getElementsByTagName('product')];
+ if(!nodes.length)nodes=[...doc.getElementsByTagName('oferta')];
+ if(!nodes.length)nodes=[...doc.getElementsByTagName('item')];
+ if(!nodes.length)nodes=[...doc.getElementsByTagName('produkt')];
+ if(!nodes.length)throw new Error('Nie znaleziono produktów (tagi product/oferta/item/produkt)');
+ return nodes.map((el,i)=>{
+  const priceRaw=textOf(el,['price','cena','cena_brutto','price_gross','amount']).replace(/\s/g,'').replace(',','.');
+  const price=parseFloat(priceRaw);
+  return {
+   id:'x'+Date.now()+'-'+i,
+   title:textOf(el,['name','title','nazwa','product_name'])||'(bez tytułu)',
+   description:textOf(el,['description','opis','desc','long_description']),
+   price:isNaN(price)?null:price,
+   ean:textOf(el,['ean','gtin','barcode','kod_ean']),
+   image:textOf(el,['image','zdjecie','image_url','img','photo','main_image']),
+   stock:textOf(el,['stock','stan','quantity','ilosc','availability'])
+  };
+ }).filter(p=>p.title!=='(bez tytułu)'||p.ean);
+}
+function loadXml(text){
+ try{data=parseXml(text);save();render();alert('Wczytano '+data.length+' produktów.')}
+ catch(e){alert('Nie udało się wczytać XML: '+e.message)}
+}
+$('parseBtn').onclick=()=>loadXml($('xmlInput').value);
+$('xmlFile').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(loadXml)};
+$('search').oninput=render;
+function render(){
+ const q=$('search').value.trim().toLowerCase();
+ const items=data.filter(p=>!q||p.title.toLowerCase().includes(q)||(p.ean||'').includes(q));
+ $('count').textContent=data.length?('pokazuję '+items.length+' z '+data.length):'brak produktów — wczytaj feed XML';
+ $('list').innerHTML=items.slice(0,200).map(p=>`
+ <div class="card">
+ ${p.image?`<img src="${esc(p.image)}" alt="" loading="lazy" onerror="this.style.display='none'">`:''}
+ <div class="body"><h3>${esc(p.title)}</h3>
+ <div class="meta">Cena zakupu: ${fmtPrice(p.price)}${p.ean?' · EAN: '+esc(p.ean):''}${p.stock?' · stan: '+esc(p.stock):''}</div>
+ <div class="bar">
+ <button class="ghost" onclick="toggleEdit('${p.id}')">Edytuj</button>
+ <button class="ok" onclick="addToQueue('${p.id}')">Dodaj do kolejki wystawiania</button>
+ </div>
+ <div class="edit" id="edit-${p.id}">
+ <label>Tytuł</label><input id="t-${p.id}" value="${esc(p.title)}">
+ <label>Cena sprzedaży (zł)</label><input id="pr-${p.id}" type="number" step="0.01" min="0" value="${p.salePrice??(p.price!=null?(p.price*1.6).toFixed(2):'')}">
+ <label>Opis</label><textarea id="d-${p.id}" rows="4">${esc(p.description||'')}</textarea>
+ <div class="bar"><button onclick="saveEdit('${p.id}')">Zapisz edycję</button></div>
+ </div></div></div>`).join('')+(items.length>200?'<p>Pokazano pierwsze 200 — zawęź wyszukiwanie.</p>':'');
+}
+window.toggleEdit=id=>$('edit-'+id).classList.toggle('open');
+window.saveEdit=id=>{const p=data.find(x=>x.id===id);if(!p)return;
+ p.title=$('t-'+id).value.trim();p.description=$('d-'+id).value;
+ const v=$('pr-'+id).value;p.salePrice=v===''?null:Number(v);
+ save();render();alert('Zapisano edycję.')};
+window.addToQueue=id=>{const p=data.find(x=>x.id===id);if(!p)return;
+ let queue;try{queue=JSON.parse(localStorage.getItem(QUEUE_KEY))||[]}catch(e){queue=[]}
+ if(!Array.isArray(queue))queue=[];
+ queue.push({id:'p'+Date.now(),title:p.title,description:p.description||'',
+  price:p.salePrice??(p.price!=null?Math.round(p.price*1.6*100)/100:null),
+  ean:p.ean||'',status:'szkic',url:''});
+ localStorage.setItem(QUEUE_KEY,JSON.stringify(queue));
+ alert('Dodano do kolejki wystawiania jako szkic. Otwórz panel Wystawianie.')};
+$('exportBtn').onclick=()=>{
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='vinted-panel-xml.json';a.click();URL.revokeObjectURL(a.href)};
+render();
+</script></main></body></html>

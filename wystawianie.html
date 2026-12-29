@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vinted – wystawianie produktów</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f172a;color:#e2e8f0}
+main{max-width:900px;margin:0 auto;padding:20px 14px 48px}a{color:#38bdf8}h1{font-size:26px;margin:6px 0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}button,.btn{background:#1e40af;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:15px;cursor:pointer;text-decoration:none;display:inline-block}
+button.ghost{background:#334155}button.danger{background:#991b1b}button.ok{background:#166534}button.active{outline:2px solid #38bdf8}
+.card{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:16px;margin:10px 0}.card h3{margin:0 0 6px;font-size:18px}
+.meta{color:#cbd5e1;line-height:1.55}.meta span{color:#94a3b8}.desc{color:#94a3b8;white-space:pre-wrap;margin-top:8px;font-size:14px}
+.badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;background:#334155}
+.badge.szkic{background:#713f12}.badge.zatwierdzony{background:#166534}.badge.opublikowany{background:#1e40af}.badge.sprzedany{background:#581c87}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{padding:8px 12px;font-size:14px}
+form{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:16px;margin:14px 0;display:none}form.open{display:block}
+label{display:block;margin:10px 0 4px;color:#94a3b8;font-size:14px}input,select,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:15px}
+</style></head><body><main>
+<a href="index.html">← Panele</a><h1>🏷️ Vinted – wystawianie</h1>
+<p style="color:#94a3b8">Kolejka produktów do wystawienia. Produkty z panelu XML trafiają tutaj automatycznie (wspólny localStorage). Publikacja na Vinted ręcznie — po wystawieniu wklej link i zmień status.</p>
+<div class="bar" id="filters"></div>
+<div class="bar">
+<button id="addBtn">+ Dodaj produkt</button>
+<button class="ghost" id="exportBtn">Eksport JSON</button>
+<label class="btn" style="background:#334155">Import JSON<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+</div>
+<form id="form">
+<input type="hidden" id="fId">
+<label>Tytuł</label><input id="fTitle" required>
+<label>Cena (zł)</label><input id="fPrice" type="number" step="0.01" min="0">
+<label>Status</label><select id="fStatus">
+<option value="szkic">szkic</option><option value="zatwierdzony">zatwierdzony</option>
+<option value="opublikowany">opublikowany</option><option value="sprzedany">sprzedany</option></select>
+<label>Link do ogłoszenia</label><input id="fUrl" placeholder="https://www.vinted.pl/items/…">
+<label>Opis</label><textarea id="fDesc" rows="4"></textarea>
+<div class="bar"><button type="submit">Zapisz</button><button type="button" class="ghost" id="cancelBtn">Anuluj</button></div>
+</form>
+<div id="list"></div>
+<script>
+const KEY='vinted-wystawianie-v1';
+let data;try{data=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){data=[]}
+if(!Array.isArray(data))data=[];
+let filter='wszystkie';
+const $=id=>document.getElementById(id);
+const STATUSES=['szkic','zatwierdzony','opublikowany','sprzedany'];
+function save(){localStorage.setItem(KEY,JSON.stringify(data))}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmtPrice(p){return p==null||p===''?'—':Number(p).toFixed(2).replace('.',',')+' zł'}
+function renderFilters(){
+ const counts={wszystkie:data.length};STATUSES.forEach(s=>counts[s]=data.filter(x=>x.status===s).length);
+ $('filters').innerHTML=['wszystkie',...STATUSES].map(s=>
+  `<button class="ghost ${filter===s?'active':''}" onclick="setFilter('${s}')">${s} (${counts[s]})</button>`).join('');
+}
+window.setFilter=s=>{filter=s;render()};
+function render(){
+ renderFilters();
+ const items=data.filter(x=>filter==='wszystkie'||x.status===filter);
+ $('list').innerHTML=items.length?items.map(x=>`
+ <div class="card"><h3>${esc(x.title)} <span class="badge ${esc(x.status)}">${esc(x.status)}</span></h3>
+ <div class="meta"><span>Cena:</span> ${fmtPrice(x.price)}${x.ean?`<br><span>EAN:</span> ${esc(x.ean)}`:''}
+ ${x.url?`<br><a href="${esc(x.url)}" target="_blank" rel="noopener">Ogłoszenie na Vinted ↗</a>`:''}</div>
+ ${x.description?`<div class="desc">${esc(x.description)}</div>`:''}
+ <div class="actions">
+ ${x.status==='szkic'?`<button class="ok" onclick="setStatus('${x.id}','zatwierdzony')">Zatwierdź</button>`:''}
+ ${x.status==='zatwierdzony'?`<button class="ok" onclick="setStatus('${x.id}','opublikowany')">Oznacz opublikowany</button>`:''}
+ ${x.status==='opublikowany'?`<button class="ok" onclick="setStatus('${x.id}','sprzedany')">Oznacz sprzedany</button>`:''}
+ <button class="ghost" onclick="editItem('${x.id}')">Edytuj</button>
+ <button class="danger" onclick="delItem('${x.id}')">Usuń</button>
+ </div></div>`).join(''):'<p>Brak produktów w tym statusie. Dodaj ręcznie albo z panelu XML.</p>';
+}
+window.setStatus=(id,st)=>{const x=data.find(i=>i.id===id);if(x){x.status=st;save();render()}};
+window.delItem=id=>{if(confirm('Usunąć ten produkt z kolejki?')){data=data.filter(x=>x.id!==id);save();render()}};
+window.editItem=id=>{const x=data.find(i=>i.id===id);if(!x)return;
+ $('fId').value=x.id;$('fTitle').value=x.title||'';$('fPrice').value=x.price??'';
+ $('fStatus').value=x.status||'szkic';$('fUrl').value=x.url||'';$('fDesc').value=x.description||'';
+ $('form').classList.add('open');window.scrollTo({top:0,behavior:'smooth'})};
+$('addBtn').onclick=()=>{$('form').reset();$('fId').value='';$('form').classList.add('open')};
+$('cancelBtn').onclick=()=>$('form').classList.remove('open');
+$('form').onsubmit=e=>{e.preventDefault();
+ const id=$('fId').value||('p'+Date.now());
+ const old=data.find(x=>x.id===id)||{};
+ const rec={...old,id,title:$('fTitle').value.trim(),
+ price:$('fPrice').value===''?null:Number($('fPrice').value),
+ status:$('fStatus').value,url:$('fUrl').value.trim(),description:$('fDesc').value};
+ const i=data.findIndex(x=>x.id===id);if(i>=0)data[i]=rec;else data.push(rec);
+ save();render();$('form').classList.remove('open')};
+$('exportBtn').onclick=()=>{
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='vinted-wystawianie.json';a.click();URL.revokeObjectURL(a.href)};
+$('importFile').onchange=e=>{const f=e.target.files[0];if(!f)return;
+ f.text().then(t=>{const parsed=JSON.parse(t);if(!Array.isArray(parsed))throw new Error('zły format');
+ data=parsed;save();render();alert('Zaimportowano '+data.length+' produktów.')}).catch(()=>alert('Nie udało się wczytać pliku JSON.'))};
+render();
+</script></main></body></html>
